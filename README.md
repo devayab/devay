@@ -6,96 +6,100 @@ Webbplats för [Devay AB](https://www.devay.se) — ett IT-konsultbolag i Karlsk
 
 - Vanilla HTML/CSS/JS — ingen build-pipeline
 - GitHub Pages (repo: `devayab/devay`) — automatisk deploy vid push till `main`
-- Cloudflare — DNS (nameservers delegerade från GoDaddy, proxy avstängd)
-- GoDaddy — domänregistrar för devay.se
+- Cloudflare — DNS (proxy avstängd)
 - Domän: `devay.se` (apex) och `www.devay.se`
 
 ## Struktur
 
 ```
-site/
+devay/
 ├── index.html              # Startsidan (hero, tjänster, om oss, case, kontakt)
+├── 404.html                # Visas av GitHub Pages för adresser som inte finns
 ├── integritetspolicy/
 │   └── index.html          # Integritetspolicy (GDPR)
+├── integritetspolicy.html  # Skickar vidare till /integritetspolicy/
+├── contacts/
+│   └── index.html          # Skickar vidare till startsidans kontaktsektion
 ├── css/
-│   └── style.css           # All styling
-├── js/                     # Vanilla JS (scroll, animationer m.m.)
-├── images/                 # Bilder (WebP + PNG fallbacks)
+│   └── style.css           # Gemensam styling (404 och policyn har även egen <style>)
+├── js/
+│   └── main.js             # Meny, scroll, karta efter samtycke, animationer
+├── images/                 # Bilder (WebP, vissa med PNG/JPG som fallback)
 ├── fonts/                  # Lokalt hostade typsnitt
+├── anna-backlin.vcf        # Kontaktkort som laddas ner från sidfoten
+├── _config.yml             # Filer som inte ska publiceras på sajten (exclude)
 ├── CNAME                   # GitHub Pages custom domain → devay.se
 ├── robots.txt
 └── sitemap.xml
 ```
 
-## Lokalt
-
-Kör en lokal server från `site/`-mappen:
+## Kom igång
 
 ```bash
+git clone https://github.com/devayab/devay.git
+cd devay
 python3 -m http.server 8000
 # Öppna http://localhost:8000
 ```
 
 ## Git-flöde
 
-Branches:
-- `dev` — här jobbar vi. Allt nytt committas här först.
-- `main` — det som ligger live. Committa aldrig direkt här, merga bara från `dev`.
-
-Remotes:
-- `prod` — `https://github.com/devayab/devay` (live på devay.se)
-- `origin` — gammalt testrepo (devaytech), används ej aktivt
+- `main` är den enda branch vi arbetar med, och den ligger live på devay.se.
+- `origin` är `https://github.com/devayab/devay`.
+- Övriga brancher på GitHub är gamla och saknar gemensam historik med `main`.
+  Merga dem inte.
 
 ## Deploy — så hamnar ändringar på devay.se
 
-**Kort sagt: en `git push` av `main` till `prod` ÄR deployen.** Det finns ingen
-build-server, inget CI och inget att ladda upp manuellt.
+**Kort sagt: `git push origin main` ÄR deployen.** Inget behöver byggas eller
+laddas upp manuellt. Testa därför lokalt innan du pushar.
 
 ### Hur det hänger ihop
 
 ```
-din dator (dev)  →  merge  →  din dator (main)  →  git push prod main
-                                                          │
-                                                          ▼
-                                          GitHub: devayab/devay, branch main
-                                                          │  GitHub Pages publicerar
-                                                          ▼  automatiskt (ca 1–2 min)
-                                          devay.se  (DNS via Cloudflare → GitHub Pages)
+din dator (main)  →  git push origin main
+                              │
+                              ▼
+              GitHub: devayab/devay, branch main
+                              │  GitHub Pages publicerar
+                              ▼  automatiskt (ca 1–2 min)
+              devay.se  (DNS via Cloudflare → GitHub Pages)
 ```
 
 - GitHub Pages i repot `devayab/devay` är inställt på *Deploy from a branch*:
   `main`, rotmappen `/`. Varje push till `main` publicerar om hela sajten.
-- Filerna serveras exakt som de ligger i repot (ingen byggprocess), så det du
-  ser på `http://localhost:8000` är det som hamnar live.
+- Filer som inte ska publiceras på devay.se, till exempel den här, listas under
+  `exclude` i `_config.yml`. Repot är publikt på GitHub, så de går ändå att läsa
+  där. Lägg aldrig in lösenord, nycklar eller interna uppgifter.
 - `CNAME`-filen talar om för GitHub Pages att sajten heter `devay.se`.
-  **Ta aldrig bort den** — då tappar sajten sin domän.
+  **Ta aldrig bort den** — då kan sajten tappa sin domän.
 - `www.devay.se` skickas automatiskt vidare till `devay.se`.
 
 ### Steg för steg
 
 ```bash
-cd site
+# 1. Hämta det senaste innan du börjar
+git checkout main
+git pull --ff-only origin main
 
-# 1. Se till att allt är committat på dev
-git checkout dev
-git status                 # ska säga "arbetskatalogen ren"
+# 2. Gör ändringarna
+#    Ändrat css/style.css eller js/main.js? Höj versionen (se "Cache" nedan)
 
-# 1b. Ändrat css/style.css eller js/main.js? Höj versionen (se "Cache" nedan)
-
-# 2. Testa lokalt
+# 3. Testa lokalt
 python3 -m http.server 8000   # öppna http://localhost:8000, klicka runt, Ctrl+C när klar
 
-# 3. Se vad som kommer gå live (commits på dev som inte finns på prod)
-git fetch prod
-git log --oneline prod/main..dev
+# 4. Granska och committa
+git status
+git diff
+git add <filer>
+git commit -m "fix: kort beskrivning"
 
-# 4. Deploya
-git checkout main
-git merge dev
-git push prod main
+# 5. Se vad som kommer gå live
+git fetch origin
+git log --oneline origin/main..main
 
-# 5. Tillbaka till dev
-git checkout dev
+# 6. Deploya
+git push origin main
 ```
 
 ### Cache — höj versionen när CSS/JS ändras
@@ -112,10 +116,10 @@ Därför länkas CSS och JS med ett versionsnummer:
 ```
 
 **Varje gång `style.css` eller `main.js` ändras:** byt `?v=` till dagens datum
-(`ÅÅÅÅMMDD`) i alla HTML-filer. Snabbast från `site/`:
+(`ÅÅÅÅMMDD`) i alla HTML-filer som länkar till dem. Snabbast från repots rot:
 
 ```bash
-V=$(date +%Y%m%d); sed -i '' -E "s/(style\.css|main\.js)\?v=[0-9]+/\1?v=$V/g" index.html integritetspolicy/index.html
+V=$(date +%Y%m%d); sed -i '' -E "s/(style\.css|main\.js)\?v=[0-9]+/\1?v=$V/g" index.html 404.html integritetspolicy/index.html
 ```
 
 ### Kontrollera att det gick ut
@@ -129,14 +133,13 @@ V=$(date +%Y%m%d); sed -i '' -E "s/(style\.css|main\.js)\?v=[0-9]+/\1?v=$V/g" in
 
 ```bash
 git checkout main
+git pull --ff-only origin main
 git revert HEAD            # skapar en ny commit som tar bort den senaste ändringen
-git push prod main         # publicerar den gamla versionen igen
-git checkout dev
-git merge main             # så dev också får med återställningen
+git push origin main       # publicerar den tidigare versionen igen
 ```
 
 Använd `revert`, inte `reset` + `push --force` — historiken ska aldrig skrivas om på `main`.
 
 ## Kontakt
 
-Young Fogelström · young.fogelstrom@devay.se · 0708-119 983
+Young Fogelström, Devay AB

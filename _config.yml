@@ -1,0 +1,4 @@
+# Inställningar för GitHub Pages (Jekyll).
+# Filer i listan publiceras inte på devay.se, men syns i repot på GitHub.
+exclude:
+  - README.md
